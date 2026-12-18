@@ -26,6 +26,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   return withDb(async () => {
     const board = await Board.findById(id);
     if (!board) return bad("no such board", 404);
+    if (body.expectedAt && board.updatedAt.toISOString() !== body.expectedAt) return bad("the board changed — reload before saving", 409);
     board.elements = body.elements;
     board.appState = sanitizeState(body.appState) ?? board.appState;
     board.files = body.files || board.files;

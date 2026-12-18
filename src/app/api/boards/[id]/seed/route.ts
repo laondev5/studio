@@ -21,6 +21,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const brand = await Brand.findById(board.brand).lean();
     if (!brand) return bad("board has no brand", 404);
 
+    if (board.elements.length && !body.replace) return bad("this board already has a scene — send replace:true to replace it");
     let scene: { elements: Record<string, unknown>[] };
     if (body.planning) {
       const videos = await Video.find({ brand: brand._id }).select("code title pillar date status").lean();
@@ -30,10 +31,9 @@ export async function POST(req: Request, { params }: Ctx) {
         videos.map((v) => ({ code: v.code, title: v.title, pillar: v.pillar, date: v.date, status: v.status })),
       );
     } else {
-      const code = body.video || (board.video ? String(board.video) : "");
-      const video = code
-        ? await Video.findOne({ brand: brand._id, code: String(code).toUpperCase() }).lean()
-        : board.video ? await Video.findById(board.video).lean() : null;
+      const video = body.video
+        ? await Video.findOne({ brand: brand._id, code: String(body.video).toUpperCase() }).lean()
+        : board.video ? await Video.findOne({ _id: board.video, brand: brand._id }).lean() : null;
       if (!video) return bad("no such video for this board");
       scene = storyboardScene({
         code: video.code, title: video.title, hook: video.hook || undefined,
@@ -47,6 +47,6 @@ export async function POST(req: Request, { params }: Ctx) {
     board.elements = scene.elements;
     board.updatedBy = who(req);
     await board.save();
-    return NextResponse.json({ ok: true, elements: scene.elements, count: scene.elements.length, name: board.name });
+    return NextResponse.json({ ok: true, elements: scene.elements, count: scene.elements.length, name: board.name, at: board.updatedAt });
   });
 }

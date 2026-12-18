@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { api, cx } from "@/lib/client";
 
 const STS = ["planned", "briefed", "assets-ready", "building", "rendered", "approved", "posted", "blocked"];
@@ -49,14 +49,14 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
     || boards.find((b) => b.name.startsWith(v.code));
 
   return (<>
-    <div className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]" onClick={onClose} />
+    <div className="fixed inset-0 z-40 bg-overlay backdrop-blur-[1px]" onClick={onClose} />
     <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[640px] flex-col border-l border-line bg-canvas shadow-2xl">
-      <header className="flex items-start gap-3 border-b border-line bg-white/70 px-5 py-4">
+      <header className="flex items-start gap-3 border-b border-line bg-surface-overlay px-5 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="chip" style={{ background: `${pillar.color || "#888"}1a`, color: pillar.color }}>{pillar.name}</span>
-            <span className="chip !bg-blue-50 !text-blue-700">{fmt.name}</span>
-            {v.reactive && <span className="chip !bg-amber-50 !text-amber-700">reactive slot</span>}
+            <span className="chip chip-pillar" style={{ "--pillar-color": pillar.color } as CSSProperties}>{pillar.name}</span>
+            <span className="chip chip-info">{fmt.name}</span>
+            {v.reactive && <span className="chip chip-warning">reactive slot</span>}
           </div>
           <h2 className="mt-1.5 truncate text-[17px] font-semibold tracking-tight">{v.title}</h2>
           <p className="text-[12px] text-ink2">{v.code} · {v.date} {v.time} · {v.duration}s · {v.month}</p>
@@ -70,7 +70,7 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
             {STS.map((s) => (
               <button key={s} onClick={() => patch({ status: s }, false)}
                 className={cx("rounded-lg border px-2.5 py-1 text-[12.2px] font-semibold transition",
-                  v.status === s ? `st-${s} border-transparent` : "border-line bg-white text-ink2 hover:bg-neutral-100")}>
+                  v.status === s ? `st-${s} border-transparent` : "border-line bg-surface text-ink2 hover:bg-surface-muted")}>
                 {label(s)}
               </button>
             ))}
@@ -88,12 +88,12 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
         {(v.script || []).length > 0 && (
           <Field label="Beat sheet">
             <table className="w-full overflow-hidden rounded-xl border border-line text-[12.8px]">
-              <thead><tr className="bg-neutral-100 text-left text-[11px] uppercase tracking-wider text-ink2">
+              <thead><tr className="bg-surface-muted text-left text-[11px] uppercase tracking-wider text-ink2">
                 <th className="px-2.5 py-1.5 font-semibold">t</th><th className="px-2.5 py-1.5 font-semibold">On screen</th>
                 <th className="px-2.5 py-1.5 font-semibold">Motion</th><th className="px-2.5 py-1.5 font-semibold">Audio</th></tr></thead>
               <tbody>
                 {v.script.map((b: any, i: number) => (
-                  <tr key={i} className="border-t border-neutral-100 align-top">
+                  <tr key={i} className="border-t border-line align-top">
                     <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11.5px] text-ink2">{b.t}</td>
                     <td className="px-2.5 py-2 font-medium">{b.screen}</td>
                     <td className="px-2.5 py-2 text-ink2">{b.motion}</td>
@@ -108,7 +108,7 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
         {(v.assets || []).length > 0 && (
           <Field label="Assets to gather">
             <ul className="grid gap-1 text-[13.2px]">
-              {v.assets.map((a: string) => <li key={a} className="flex gap-2"><span className="text-orange-500">◆</span><span>{a}</span></li>)}
+              {v.assets.map((a: string) => <li key={a} className="flex gap-2"><span className="text-accent-text">◆</span><span>{a}</span></li>)}
             </ul>
           </Field>
         )}
@@ -117,12 +117,12 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
           <Field label="Per platform">
             <div className="grid gap-2">
               {v.platforms.map((p: any) => (
-                <div key={p.name} className="rounded-xl border border-line bg-white px-3 py-2 text-[13px]">
+                <div key={p.name} className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px]">
                   <b className="font-semibold">{p.name}</b>
                   {p.cut && <span className="chip ml-2">{p.cut}</span>}
                   {p.caption && <div className="mt-1 text-ink2">{p.caption}</div>}
                   {!p.exists && brand.channels?.find((c: any) => c.platform === p.name)?.exists === false
-                    && <div className="mt-1 text-[12px] text-red-600">account not created yet</div>}
+                    && <div className="mt-1 text-[12px] text-danger">account not created yet</div>}
                 </div>
               ))}
             </div>
@@ -144,12 +144,12 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
         {v.output && <Field label="Last render"><code className="text-[12.3px] break-all">{v.output}</code></Field>}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-white/70 px-5 py-3">
+      <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-overlay px-5 py-3">
         {linked
           ? <Link href={`/b/${slug}/board/${linked._id}`} className="btn btn-a">Open storyboard</Link>
           : <button className="btn btn-a" onClick={makeBoard} disabled={busy}>{busy ? "Building…" : "Storyboard this video"}</button>}
-        {v.composition && <code className="rounded-lg bg-neutral-100 px-2 py-1.5 text-[11.8px] text-ink2">npm run render {v.composition}</code>}
-        <span className="ml-auto text-[12px] text-ink2">{saving ? "saving…" : dirty ? "unsaved" : v.status === "posted" ? "✓ published" : ""} {msg && <span className="text-red-600">{msg}</span>}</span>
+        {v.composition && <code className="rounded-lg bg-surface-muted px-2 py-1.5 text-[11.8px] text-ink2">npm run render {v.composition}</code>}
+        <span className="ml-auto text-[12px] text-ink2">{saving ? "saving…" : dirty ? "unsaved" : v.status === "posted" ? "✓ published" : ""} {msg && <span className={msg === "saved" ? "text-success" : "text-danger"}>{msg}</span>}</span>
       </footer>
     </aside>
   </>);

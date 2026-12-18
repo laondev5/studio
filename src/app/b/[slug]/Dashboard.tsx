@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { api, cx, getActor, setActor, useApi } from "@/lib/client";
+import { ThemeToggle } from "@/lib/theme";
 import { VideoDrawer } from "./VideoDrawer";
 
 export type Video = {
@@ -50,9 +51,13 @@ export function Dashboard({ slug }: { slug: string }) {
     };
   }, [data]);
 
-  if (loading && !data) return <main className="mx-auto max-w-6xl px-6 py-16 text-[13.5px] text-ink2">Loading {slug}…</main>;
-  if (error) return <main className="mx-auto max-w-6xl px-6 py-16"><div className="card"><div className="bd">
-    <p className="font-semibold text-red-700">Cannot load this brand</p>
+  if (loading && !data) return <main className="mx-auto max-w-6xl px-6 py-16">
+    <div className="flex items-center justify-between gap-3"><p className="text-[13.5px] text-ink2">Loading {slug}…</p><ThemeToggle /></div>
+  </main>;
+  if (error) return <main className="mx-auto max-w-6xl px-6 py-16">
+    <div className="mb-4 flex items-center justify-between gap-3"><Link href="/" className="chip">← brands</Link><ThemeToggle /></div>
+    <div className="card studio-alert-danger"><div className="bd">
+    <p className="font-semibold text-danger">Cannot load this brand</p>
     <p className="mt-1 text-[13px] text-ink2">{error}</p>
     <button className="btn mt-3" onClick={reload}>Retry</button>
   </div></div></main>;
@@ -60,20 +65,20 @@ export function Dashboard({ slug }: { slug: string }) {
 
   const pillars = brand.pillars || [];
   const formats = brand.formats || [];
-  const thePillar = (id?: string) => pillars.find((p: any) => p.id === id) || { name: id, color: "#6e6e73" };
+  const thePillar = (id?: string) => pillars.find((p: any) => p.id === id) || { name: id, color: "var(--muted)" };
   const theFormat = (id?: string) => formats.find((f: any) => f.id === id) || { name: id };
 
   return (
     <main className="mx-auto max-w-[1420px] px-5 py-5">
       <header className="mb-4 flex flex-wrap items-center gap-3">
-        <Link href="/" className="chip hover:bg-neutral-200">← brands</Link>
+        <Link href="/" className="chip hover:bg-surface-hover">← brands</Link>
         <div>
           <h1 className="text-[17px] font-semibold tracking-tight">{brand.name}</h1>
           <p className="text-[11.5px] uppercase tracking-wider text-ink2">
             {brand.cadence?.videos_per_month || 8} videos/month · {(brand.channels || []).filter((c: any) => c.exists).length}/{(brand.channels || []).length} channels live
           </p>
         </div>
-        <nav className="ml-4 flex gap-1 rounded-[11px] bg-neutral-200/70 p-1">
+        <nav className="ml-4 flex gap-1 rounded-[11px] bg-surface-muted p-1">
           {["pipeline", "calendar", "months", "formats", "boards", "research"].map((t) => (
             <button key={t} className={cx("tab", tab === t && "on")} onClick={() => setTab(t)}>{label(t)}</button>
           ))}
@@ -81,12 +86,13 @@ export function Dashboard({ slug }: { slug: string }) {
         <div className="ml-auto flex items-center gap-2 text-[12px] text-ink2">
           <span>as</span>
           <ActorPicker />
+          <ThemeToggle />
           <button className="btn" onClick={reload}>Refresh</button>
         </div>
       </header>
 
       {brand.constraint && tab !== "research" && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50/70 px-4 py-3 text-[13px]">
+        <div className="studio-alert-warning mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-[13px]">
           <span>⚠︎</span><span>{brand.constraint}</span>
         </div>
       )}
@@ -118,8 +124,8 @@ function ActorPicker() {
 /* ------------------------------------------------------------------ stats */
 function StatCards({ stats, months }: any) {
   const cells = [
-    ["Videos planned", stats.total, `8/month × ${months.length} months`],
-    ["Published", stats.posted, `${Math.round(stats.total ? stats.posted / stats.total * 100 : 0)}% of the year`],
+    ["Videos planned", stats.total, `${months.length} months scheduled`],
+    ["Published", stats.posted, `${Math.round(stats.total ? stats.posted / stats.total * 100 : 0)}% of the plan`],
     ["Made & waiting", stats.ready, "rendered or approved, not posted"],
     ["Late", stats.late, stats.late ? "past date, not posted" : "nothing overdue"],
     ["Next publish", stats.next ? stats.next.date.slice(5) : "—", stats.next ? stats.next.title : "queue empty"],
@@ -158,19 +164,19 @@ function Pipeline({ brand, filtered, months, activeMonth, setMonth, stats, thePi
       </div>
       <div className="grid gap-3 overflow-x-auto sm:grid-cols-4 xl:grid-cols-8">
         {STS.map((s) => (
-          <div key={s} className="min-h-[170px] rounded-[14px] border border-line bg-neutral-100/70">
+          <div key={s} className="min-h-[170px] rounded-[14px] border border-line bg-surface-muted">
             <div className="flex items-center border-b border-line px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink2">
-              {label(s)}<span className="ml-auto rounded bg-white px-1.5 text-[11px]">{(by[s] || []).length}</span>
+              {label(s)}<span className="ml-auto rounded bg-surface px-1.5 text-[11px]">{(by[s] || []).length}</span>
             </div>
             <div className="grid gap-2 p-2">
-              {(by[s] || []).length === 0 && <div className="py-6 text-center text-[12px] text-neutral-400">—</div>}
+              {(by[s] || []).length === 0 && <div className="py-6 text-center text-[12px] text-muted">—</div>}
               {(by[s] || []).map((v: Video) => (
                 <button key={v._id} onClick={() => setOpen(v._id)}
-                  className="rounded-xl border border-line bg-white p-3 text-left transition hover:-translate-y-px hover:shadow-md">
+                  className="rounded-xl border border-line bg-surface p-3 text-left transition hover:-translate-y-px hover:shadow-md">
                   <div className="text-[13px] font-semibold leading-snug tracking-tight">{v.title}</div>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    <span className="chip" style={{ background: `${thePillar(v.pillar).color}1a`, color: thePillar(v.pillar).color }}>{thePillar(v.pillar).name}</span>
-                    <span className="chip !bg-blue-50 !text-blue-700">{theFormat(v.format).name}</span>
+                    <span className="chip chip-pillar" style={{ "--pillar-color": thePillar(v.pillar).color } as CSSProperties}>{thePillar(v.pillar).name}</span>
+                    <span className="chip chip-info">{theFormat(v.format).name}</span>
                   </div>
                   <div className="mt-2 flex justify-between text-[11.5px] text-ink2">
                     <span>{v.code}</span><span>{v.date?.slice(5)} · {v.duration}s</span>
@@ -200,9 +206,9 @@ function PillarMix({ brand, scoped, setPillar }: any) {
             <div key={p.id} className="cursor-pointer" onClick={() => setPillar(p.id)} title={p.why}>
               <div className="mb-1 flex justify-between text-[13px]">
                 <b className="font-semibold">{p.name}</b>
-                <span className="text-ink2">{n} · {pct}% <span className="text-neutral-400">(target {p.share || "—"})</span></span>
+                <span className="text-ink2">{n} · {pct}% <span className="text-muted">(target {p.share || "—"})</span></span>
               </div>
-              <div className="h-[7px] overflow-hidden rounded bg-neutral-200"><div style={{ width: `${pct}%`, background: p.color }} className="h-full" /></div>
+              <div className="h-[7px] overflow-hidden rounded bg-surface-hover"><div style={{ width: `${pct}%`, background: p.color }} className="h-full" /></div>
             </div>
           );
         })}
@@ -220,7 +226,7 @@ function Setup({ brand, reload }: any) {
       <span className="ml-auto text-[12px] text-ink2">{done}/{items.length} done</span></div>
       <div className="bd grid gap-1.5">
         {items.map((s: any) => (
-          <label key={s.id} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 text-[13.5px] hover:bg-neutral-50"
+          <label key={s.id} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 text-[13.5px] hover:bg-surface-muted"
                  style={{ opacity: s.done ? 0.55 : 1 }}>
             <input type="checkbox" checked={s.done} className="mt-1 accent-orange-500"
               onChange={async (e) => { await api(`/api/brands/${brand.slug}/setup`, { method: "POST", body: JSON.stringify({ id: s.id, done: e.target.checked }) }); r2(); reload(); }} />
@@ -250,19 +256,19 @@ function CalendarGrid({ brand, filtered, months, activeMonth, setMonth, thePilla
       </div>
     </div>
     <div className="bd">
-      <p className="mb-3 rounded-xl bg-orange-50 px-4 py-2.5 text-[13px]">{mo.goal}</p>
+      <p className="mb-3 rounded-xl bg-accent-soft px-4 py-2.5 text-[13px]">{mo.goal}</p>
       <div className="grid grid-cols-7 gap-2">
         {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((d) => <div key={d} className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink2">{d}</div>)}
         {Array.from({ length: firstDow }).map((_, i) => <div key={`x${i}`} />)}
         {Array.from({ length: days }).map((_, i) => {
           const d = i + 1, ds = `${mo.id}-${String(d).padStart(2, "0")}`;
           return (
-            <div key={ds} className={cx("min-h-[104px] rounded-xl border p-2", ds === TODAY ? "border-orange-400 bg-orange-50/50" : "border-line bg-white")}>
+            <div key={ds} className={cx("min-h-[104px] rounded-xl border p-2", ds === TODAY ? "border-accent-line bg-accent-soft" : "border-line bg-surface")}>
               <div className="text-[12px] font-semibold text-ink2">{d}</div>
               {(byDate[ds] || []).map((v) => (
                 <button key={v._id} onClick={() => setOpen(v._id)}
                   className={cx("mt-1.5 line-clamp-2 w-full rounded-md px-2 py-1 text-left text-[11.5px] font-semibold",
-                    v.status === "posted" ? "bg-green-100 text-green-800" : "bg-orange-100 text-orange-700")}
+                    v.status === "posted" ? "bg-success-soft text-success" : "bg-accent-soft text-accent-text")}
                   title={`${v.title} — ${theFormat(v.format).name}`}>{v.title}</button>
               ))}
             </div>
@@ -283,10 +289,10 @@ function Months({ brand, data, activeMonth, setMonth, setTab }: any) {
           <button key={m.id} className="card text-left transition hover:-translate-y-px hover:shadow-lg"
             onClick={() => { setMonth(m.id); setTab("calendar") }}>
             <div className="bd">
-              <div className="text-[11.5px] font-semibold uppercase tracking-wider text-orange-600">{m.label} · {done}/{vids.length}</div>
+              <div className="text-[11.5px] font-semibold uppercase tracking-wider text-accent-text">{m.label} · {done}/{vids.length}</div>
               <div className="mt-1 text-[15px] font-semibold tracking-tight">{m.theme}</div>
               <p className="mt-1 line-clamp-3 text-[12.5px] text-ink2">{m.goal}</p>
-              <div className="mt-2 h-[6px] overflow-hidden rounded bg-neutral-200"><div className="h-full bg-green-500" style={{ width: `${vids.length ? done / vids.length * 100 : 0}%` }} /></div>
+              <div className="mt-2 h-[6px] overflow-hidden rounded bg-surface-hover"><div className="h-full bg-success" style={{ width: `${vids.length ? done / vids.length * 100 : 0}%` }} /></div>
               <ol className="mt-3 grid gap-0.5 text-[12.3px]">
                 {vids.map((v) => <li key={v._id} className="truncate">{v.title} <span className="text-ink2">· {v.date?.slice(5)}</span></li>)}
               </ol>
@@ -309,13 +315,13 @@ function Formats({ formats, data }: any) {
           </tr></thead>
           <tbody>
             {formats.map((f: any) => (
-              <tr key={f.id} className="border-b border-neutral-100 hover:bg-neutral-50">
+              <tr key={f.id} className="border-b border-line hover:bg-surface-muted">
                 <td className="px-3 py-2.5"><b className="font-semibold">{f.name}</b>{f.note && <div className="text-[11.5px] text-ink2">{f.note}</div>}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">{f.min}{f.min && f.max ? "–" : ""}{f.max}s</td>
                 <td className="px-3 py-2.5 text-ink2">{f.hook_shape}</td>
                 <td className="px-3 py-2.5">{f.inputs}</td>
                 <td className="px-3 py-2.5">{f.effort}</td>
-                <td className="px-3 py-2.5">{(f.platforms || []).map((p: string) => <span key={p} className="chip mr-1">{p}</span>)}{f.loop && <span className="chip !bg-orange-50 !text-orange-700">loops</span>}</td>
+                <td className="px-3 py-2.5">{(f.platforms || []).map((p: string) => <span key={p} className="chip mr-1">{p}</span>)}{f.loop && <span className="chip chip-accent">loops</span>}</td>
                 <td className="px-3 py-2.5 font-semibold">{data.videos.filter((v: Video) => v.format === f.id).length}</td>
               </tr>
             ))}
@@ -349,7 +355,7 @@ function Boards({ slug, data, reload }: any) {
         <div className="bd grid gap-2">
           {data.boards.length === 0 && <p className="py-6 text-center text-[13px] text-ink2">No boards yet — create one on the right.</p>}
           {data.boards.map((b: BoardRow) => (
-            <Link key={b._id} href={`/b/${slug}/board/${b._id}`} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 hover:shadow-md">
+            <Link key={b._id} href={`/b/${slug}/board/${b._id}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 hover:shadow-md">
               <div>
                 <div className="text-[13.8px] font-semibold">{b.name}</div>
                 <div className="text-[12px] text-ink2">{b.kind} · edited {new Date(b.updatedAt).toLocaleString()} {b.updatedBy ? `by ${b.updatedBy}` : ""}</div>
@@ -371,7 +377,7 @@ function Boards({ slug, data, reload }: any) {
             Leave it empty for a pillar planning board with every video as a sticky.
           </p>
           <button className="btn btn-a" onClick={() => create(!!forVideo)} disabled={busy}>{busy ? "Creating…" : "Create and open"}</button>
-          {err && <p className="text-[12.5px] text-red-600">{err}</p>}
+          {err && <p className="text-[12.5px] text-danger">{err}</p>}
         </div>
       </div>
     </div>
@@ -390,7 +396,7 @@ function Research({ brand }: any) {
       {(brand.rules || []).length > 0 && (
         <div className="card"><div className="hd"><h3 className="text-[14px] font-semibold">Non-negotiables</h3></div>
           <ul className="bd grid gap-2 text-[13.5px]">
-            {brand.rules.map((r: string) => <li key={r} className="flex gap-2"><span className="text-red-500">✕</span><span>{r}</span></li>)}
+            {brand.rules.map((r: string) => <li key={r} className="flex gap-2"><span className="text-danger">✕</span><span>{r}</span></li>)}
           </ul>
         </div>
       )}
