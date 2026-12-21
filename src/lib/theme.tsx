@@ -33,12 +33,12 @@ function applyTheme(theme: Theme) {
 // with the provider; storage can be unavailable in privacy-restricted browsers.
 const themeScript = `(function(){var t;try{t=localStorage.getItem(${JSON.stringify(THEME_KEY)})}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)})()`;
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children, nonce }: { children: ReactNode; nonce?: string }) {
   const inserted = useRef(false);
   useServerInsertedHTML(() => {
     if (inserted.current) return null;
     inserted.current = true;
-    return <script id="studio-theme" dangerouslySetInnerHTML={{ __html: themeScript }} />;
+    return <script id="studio-theme" nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />;
   });
 
   // Stable SSR/hydration state; the script already applies the right palette.

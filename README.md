@@ -22,8 +22,7 @@ ssh -N -L 27017:127.0.0.1:27017 <user>@<vps-host>
 access and every route returns 503 with this hint.
 
 For a directly reachable MongoDB server, set its connection URI in `.env.local` instead. No tunnel
-is needed for that configuration. Restrict access with a firewall or VPN; do not expose the app's
-unauthenticated API publicly.
+is needed for that configuration. Restrict database access with a firewall or VPN; serve Studio over HTTPS in production.
 
 ### Create the database user (VPS side, once)
 
@@ -79,7 +78,7 @@ five-minute detour, not a blocker. `directConnection=true` is optional once `rs0
 | Variable | Where | What |
 |---|---|---|
 | `MONGODB_URI` | `studio/.env.local` | `mongodb://myapp:<pw>@127.0.0.1:27017/myapp?replicaSet=rs0&directConnection=true&authSource=admin` |
-| `x-actor` header | sent by the browser | who an edit is attributed to — `abraham`, `agent`, or `client-review` (switchable in the top-right of any brand page) |
+| `STUDIO_ORIGIN` | local or deployment environment | Exact browser origin, e.g. `http://localhost:3000` locally or the HTTPS origin in production. |
 
 `.env.local` is git-ignored. `.env.example` is the tracked, secret-free copy.
 
@@ -89,14 +88,16 @@ From a clone of this repository, create `.env.local` using `.env.example`, then 
 
 ```bash
 npm install
+npm run owner -- "owner@example.com" "Owner name"
 npm run dev
 ```
 
-Then open <http://localhost:3000>. The database connection must be reachable, directly or through
-an SSH tunnel.
+Run the owner command once against your intended database; it prompts for a password without displaying it. Then sign in at <http://localhost:3000/signin>. Owners manage accounts and all brands, editors can modify their assigned brands, and client reviewers can view their assigned brands and review campaigns without editing content.
+
+For a preview with sample data and no connection to your live database, run `npm run test:preview` and open the local URL it prints.
 
 The client calendar stays in the video workspace rather than this application repository. To
-import a plan from a standalone clone while the dev server is running:
+import a plan from a standalone clone while the dev server is running. Use a signed-in owner session; set `STUDIO_SESSION_TOKEN` and `STUDIO_CSRF_TOKEN` in your local shell and never share or commit them:
 
 ```bash
 npm run seed -- --calendar "/absolute/path/to/calendar.json"
@@ -122,7 +123,7 @@ Adding a brand: the landing page's form posts to `/api/brands`, or import a whol
 
 ## 4. The canvas
 
-`/b/<slug>/board/<id>` is an infinite Excalidraw scene (MIT, no watermark, no account).
+`/b/<slug>/board/<id>` is an authenticated Excalidraw scene. For a separate workspace with research evidence, creative, experiments and revision-specific reviews, choose **Ads research** on a brand dashboard.
 
 - **Drag and drop**: videos in the left panel drag straight onto the canvas and become a card
   labelled with their date, code and title. Drop photos or screenshots anywhere; they persist in
@@ -131,8 +132,7 @@ Adding a brand: the landing page's form posts to `/api/brands`, or import a whol
   blocks at the centre of the viewport.
 - **Connect**: pick the arrow tool and drag from one card's edge to another. The binding survives
   moving both — FigJam/FigJAM-style. Frames group and clip a scene.
-- **Autosave**: 900 ms after the last change, plus `Ctrl/Cmd+S`, plus a `sendBeacon` flush when
-  you close the tab. The header shows *saving… / saved hh:mm:ss*.
+- **Autosave**: 900 ms after the last change, or `Ctrl/Cmd+S`. Saves require the current revision and the header confirms when the server acknowledges them.
 - **Agent edits never silently overwrite you**: the canvas polls `/api/boards/<id>/meta` every 12 s.
   If the scene changed elsewhere you get a banner — *Load theirs* or *Keep mine*.
 
@@ -143,7 +143,7 @@ the date so re-pushing replaces rather than stacks. **Push outline → beat shee
 
 ## 5. What the agent can do
 
-Same REST surface the browser uses, so any session can drive it:
+The REST API requires an authenticated Studio session. Mutations also require the session's `x-csrf-token`, exact `Origin` and applicable role. Audit records use the server-verified identity.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -156,19 +156,12 @@ Same REST surface the browser uses, so any session can drive it:
 | GET | `/api/brands/[slug]/export?month=` | CSV |
 | POST | `/api/brands/[slug]/import` | seed a whole `calendar.json` |
 | GET/POST | `/api/brands/[slug]/boards` | list / create boards |
-| GET/PUT/PATCH/DELETE | `/api/boards/[id]` | scene in, scene out (PUT also accepts POST for beacon flushes) |
+| GET/PUT/PATCH/DELETE | `/api/boards/[id]` | read, save with revision, edit metadata or delete if unlinked |
 | POST | `/api/boards/[id]/seed` | build a scene from a beat sheet, or a pillar wall |
 | POST | `/api/boards/[id]/push` | board → video notes / beat sheet |
 | GET | `/api/brands/[slug]/activity` | who changed what |
 
-Example — the agent adds a card and wires it to another:
-
-```bash
-curl -s localhost:3000/api/boards/<id> | jq '.board.elements | length'
-curl -s -X PUT localhost:3000/api/boards/<id> \
-  -H 'content-type: application/json' -H 'x-actor: agent' \
-  -d '{"elements":[ ... ], "appState":{}, "files":{}}'
-```
+Use the `studio_session` cookie for authenticated requests. For a scene update, include the board's last `updatedAt` as `expectedAt`; a `409` means the caller must reconcile with the current revision before saving.
 
 ## 6. Rules that still apply here
 
@@ -186,7 +179,7 @@ studio/
   src/lib/db.ts           one cached connection per process
   src/lib/models.ts       Brand, Video, Board, Activity
   src/lib/board-elements.ts  scene builders (frames, arrows, pillar walls)
-  src/lib/client.ts       fetch with x-actor, polling hook
+  src/lib/client.ts       authenticated fetch, polling hook
   src/app/page.tsx        brand list
   src/app/b/[slug]/       dashboard (Pipeline, Calendar, Months, Formats, Boards, Research)
   src/app/b/[slug]/board/[id]/  Excalidraw canvas

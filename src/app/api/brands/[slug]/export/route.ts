@@ -1,29 +1,30 @@
 import { Brand, Video } from "@/lib/models";
-import { withDb, bad } from "@/lib/api";
+import { withAuth, bad } from "@/lib/api";
+import { brandFilter } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-
 type Ctx = { params: Promise<{ slug: string }> };
-
 const COLS = ["code", "date", "day", "time", "month", "title", "pillar", "series", "format", "duration", "status", "hook", "caption", "cta", "composition", "output", "notes"];
-const cell = (v: any) => `"${String(v ?? "").replace(/"/g, '""').replace(/\n/g, " ⏎ ")}"`;
+const cell = (v: unknown) => {
+  let value = String(v ?? "").replace(/\r?\n/g, " ⏎ ");
+  if (/^\s*[=+@-]/.test(value) || /^[\t\r]/.test(value)) value = `'${value}`;
+  return `"${value.replace(/"/g, '""')}"`;
+};
 
-/** Same CSV shape the file-based dashboard exported, so the client-facing sheet is unchanged. */
+/** Scoped CSV export; cells cannot execute spreadsheet formulas. */
 export async function GET(req: Request, { params }: Ctx) {
-  const { slug } = await params;
-  const month = new URL(req.url).searchParams.get("month") || "";
-
-  return withDb(async () => {
-    const brand = await Brand.findOne({ slug }).lean();
+  return withAuth(req, async () => {
+    const { slug } = await params;
+    const month = new URL(req.url).searchParams.get("month");
+    if (month !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad("month must be YYYY-MM");
+    const brand = await Brand.findOne({ slug, ...brandFilter() }).lean();
     if (!brand) return bad("brand not found", 404);
-    const vids = await Video.find({ brand: brand._id, ...(month ? { month } : {}) }).sort({ date: 1 }).lean();
+    const videos = await Video.find({ $and: [brandFilter("brand"), { brand: brand._id }], ...(month ? { month } : {}) }).sort({ date: 1 }).limit(2000).lean();
     const head = "Code,Date,Day,Time,Month,Title,Pillar,Series,Format,Length s,Status,Hook,Caption,CTA,Composition,Output,Notes";
-    const rows = vids.map((v: any) => COLS.map((c) => cell(v[c])).join(","));
+    const rows = videos.map((v) => COLS.map((c) => cell((v as unknown as Record<string, unknown>)[c])).join(","));
+    const filename = `${brand.slug.replace(/[^a-z0-9-]/gi, "-")}-${month || "all"}.csv`;
     return new Response([head, ...rows].join("\r\n"), {
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="${slug}-${month || "all"}.csv"`,
-      },
+      headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${filename}"`, "cache-control": "no-store" },
     });
   });
 }

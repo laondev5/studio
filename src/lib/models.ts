@@ -1,4 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+import { currentAuth } from "./auth-context";
 
 export const STATUSES = [
   "planned", "briefed", "assets-ready", "building",
@@ -173,7 +174,10 @@ const BoardSchema = new Schema({
 
 /* --------------------------------------------------------------- activity */
 const ActivitySchema = new Schema({
-  brand: { type: Schema.Types.ObjectId, ref: "Brand", required: true, index: true },
+  brand: { type: Schema.Types.ObjectId, ref: "Brand", index: true },
+  user: { type: Schema.Types.ObjectId, ref: "User", index: true },
+  userName: String,
+  userRole: String,
   who: String,
   action: String,
   target: String,
@@ -193,6 +197,44 @@ export const Board: Model<InferSchemaType<typeof BoardSchema>> =
 export const Activity: Model<InferSchemaType<typeof ActivitySchema>> =
   mongoose.models.Activity || mongoose.model("Activity", ActivitySchema);
 
-export async function logActivity(brand: mongoose.Types.ObjectId, who: string, action: string, target: string, detail?: string) {
-  await Activity.create({ brand, who, action, target, detail });
+export async function logActivity(brand: mongoose.Types.ObjectId | undefined, _who: string, action: string, target: string, detail?: string) {
+  const { user } = currentAuth();
+  await Activity.create({ brand, user: user.id, who: user.email, userName: user.name, userRole: user.role, action, target, detail });
 }
+
+const MediaSchema = new Schema({
+  brand: { type: Schema.Types.ObjectId, ref: "Brand", required: true, index: true },
+  name: { type: String, required: true },
+  mime: { type: String, enum: ["image/png", "image/jpeg", "image/gif", "image/webp"], required: true },
+  data: { type: Buffer, required: true, select: false },
+  size: { type: Number, required: true },
+  rights: { type: String, required: true },
+  createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+}, { timestamps: true });
+export const Media: Model<InferSchemaType<typeof MediaSchema>> = mongoose.models.Media || mongoose.model("Media", MediaSchema);
+
+export const ROLES = ["owner", "editor", "client-review"] as const;
+const UserSchema = new Schema({
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  name: { type: String, required: true },
+  role: { type: String, enum: ROLES, required: true },
+  brands: [{ type: Schema.Types.ObjectId, ref: "Brand" }],
+  active: { type: Boolean, default: true },
+  passwordHash: { type: String, required: true, select: false },
+  authVersion: { type: Number, default: 0 },
+}, { timestamps: true });
+const SessionSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  tokenHash: { type: String, required: true, unique: true },
+  csrfToken: { type: String, required: true },
+  authVersion: { type: Number, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+}, { timestamps: true });
+const LoginAttemptSchema = new Schema({
+  _id: String,
+  count: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+export const User: Model<InferSchemaType<typeof UserSchema>> = mongoose.models.User || mongoose.model("User", UserSchema);
+export const Session: Model<InferSchemaType<typeof SessionSchema>> = mongoose.models.Session || mongoose.model("Session", SessionSchema);
+export const LoginAttempt: Model<InferSchemaType<typeof LoginAttemptSchema>> = mongoose.models.LoginAttempt || mongoose.model("LoginAttempt", LoginAttemptSchema);

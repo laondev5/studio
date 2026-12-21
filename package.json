@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "owner": "node scripts/owner.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "test:preview": "tsx scripts/test-preview.mts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
@@ -21,7 +24,9 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "mongodb-memory-server": "^12.1.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

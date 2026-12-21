@@ -1,23 +1,30 @@
 import { NextResponse } from "next/server";
 import { db } from "./db";
+import { authenticate, checkCsrf, cookieToken, requireWrite } from "./auth";
+import { authContext, currentAuth, HttpError } from "./auth-context";
 
-/** Every route goes through this so a dead database returns a readable error, not a 500 wall. */
-export async function withDb<T>(fn: () => Promise<T>): Promise<T | NextResponse> {
-  try {
-    await db();
-    return await fn();
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    const hint = /ECONNREFUSED|serverSelection|timeout/i.test(message)
-      ? " — is the SSH tunnel up? run: ssh -N -L 27017:127.0.0.1:27017 <user>@<vps>"
-      : "";
-    return NextResponse.json({ error: message + hint }, { status: 503 });
-  }
-}
-
-export const bad = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status });
+export const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 export const ok = (data: unknown) => NextResponse.json(data);
-
-export function who(req: Request): string {
-  return req.headers.get("x-actor")?.slice(0, 40) || "abraham";
+export function who(_req: Request): string { return currentAuth().user.email; }
+export function failure(error: unknown) {
+  if (error instanceof HttpError) return bad(error.message, error.status);
+  if (error && typeof error === "object" && "code" in error && error.code === 11000) return bad("a record with that identifier already exists", 409);
+  if (error instanceof Error && error.name === "ValidationError") return bad("invalid record fields");
+  return bad("Studio is unavailable. Check the database connection and server configuration.", 503);
+}
+export async function withAuth<T>(req: Request, fn: () => Promise<T>, options: { review?: boolean; account?: boolean } = {}): Promise<T | NextResponse> {
+  try {
+    if (!cookieToken(req)) throw new HttpError("sign in required", 401);
+    await db();
+    const context = await authenticate(req);
+    return await authContext.run(context, async () => {
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        checkCsrf(req, context.csrfToken);
+        if (!options.review && !options.account) requireWrite();
+      }
+      const result = await fn();
+      if (result instanceof Response) { result.headers.set("cache-control", "private, no-store"); result.headers.set("vary", "Cookie"); result.headers.set("x-content-type-options", "nosniff"); }
+      return result;
+    });
+  } catch (error) { const response = failure(error); response.headers.set("cache-control", "no-store"); return response; }
 }

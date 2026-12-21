@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { api, cx } from "@/lib/client";
+import { useSession } from "@/lib/session-client";
 
 const STS = ["planned", "briefed", "assets-ready", "building", "rendered", "approved", "posted", "blocked"];
 const label = (s: string) => (s === "assets-ready" ? "Assets ready" : s[0].toUpperCase() + s.slice(1));
 
 export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
+  const { canEdit } = useSession();
   const [v, setV] = useState<any>(video);
   const [boards, setBoards] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
@@ -22,6 +24,7 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
   const dirty = JSON.stringify(v) !== JSON.stringify(video);
 
   async function patch(fields: any, quiet = true) {
+    if (!canEdit || saving) return;
     setSaving(true); setMsg("");
     const next = { ...v, ...fields };
     setV(next);
@@ -35,6 +38,7 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
   }
 
   async function makeBoard() {
+    if (!canEdit || busy) return;
     setBusy(true); setMsg("");
     try {
       const b = await api<any>(`/api/brands/${slug}/boards`, {
@@ -65,10 +69,14 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
       </header>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
+        {!canEdit && <p className="mb-4 rounded-xl border border-line bg-surface px-3 py-2 text-[13px] text-ink2">Client review is read-only. An editor or owner can update this video and create its storyboard.</p>}
+        <p className="mb-4 text-[12px] text-ink2">Status tracks the team's progress. Marking a video posted does not publish it to any platform.</p>
+        <fieldset disabled={!canEdit || saving} className="min-w-0" aria-busy={saving}>
+        <legend className="sr-only">Video details</legend>
         <Field label="Status">
           <div className="flex flex-wrap gap-1.5">
             {STS.map((s) => (
-              <button key={s} onClick={() => patch({ status: s }, false)}
+              <button type="button" key={s} aria-pressed={v.status === s} onClick={() => patch({ status: s }, false)}
                 className={cx("rounded-lg border px-2.5 py-1 text-[12.2px] font-semibold transition",
                   v.status === s ? `st-${s} border-transparent` : "border-line bg-surface text-ink2 hover:bg-surface-muted")}>
                 {label(s)}
@@ -81,7 +89,7 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
         {v.goal && <Field label="Goal"><p className="text-[13.5px] leading-relaxed text-ink2">{v.goal}</p></Field>}
 
         <Field label="Title">
-          <input className="field" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })}
+          <input className="field" aria-label="Title" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })}
             onBlur={(e) => e.target.value !== video.title && patch({ title: e.target.value })} />
         </Field>
 
@@ -130,26 +138,27 @@ export function VideoDrawer({ slug, video, brand, onClose, onSaved }: any) {
         )}
 
         <Field label="Caption (paste-ready)">
-          <textarea className="field min-h-[92px] font-mono text-[12.5px]" value={v.caption || ""}
+          <textarea className="field min-h-[92px] font-mono text-[12.5px]" aria-label="Caption" value={v.caption || ""}
             onChange={(e) => setV({ ...v, caption: e.target.value })}
             onBlur={(e) => e.target.value !== (video.caption || "") && patch({ caption: e.target.value })} />
         </Field>
 
         <Field label="Notes">
-          <textarea className="field min-h-[64px] text-[13px]" placeholder="Casts, approvals, what the client said…"
+          <textarea className="field min-h-[64px] text-[13px]" aria-label="Notes" placeholder="Casts, approvals, what the client said…"
             value={v.notes || ""} onChange={(e) => setV({ ...v, notes: e.target.value })}
             onBlur={(e) => e.target.value !== (video.notes || "") && patch({ notes: e.target.value })} />
         </Field>
 
         {v.output && <Field label="Last render"><code className="text-[12.3px] break-all">{v.output}</code></Field>}
+        </fieldset>
       </div>
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-overlay px-5 py-3">
         {linked
           ? <Link href={`/b/${slug}/board/${linked._id}`} className="btn btn-a">Open storyboard</Link>
-          : <button className="btn btn-a" onClick={makeBoard} disabled={busy}>{busy ? "Building…" : "Storyboard this video"}</button>}
-        {v.composition && <code className="rounded-lg bg-surface-muted px-2 py-1.5 text-[11.8px] text-ink2">npm run render {v.composition}</code>}
-        <span className="ml-auto text-[12px] text-ink2">{saving ? "saving…" : dirty ? "unsaved" : v.status === "posted" ? "✓ published" : ""} {msg && <span className={msg === "saved" ? "text-success" : "text-danger"}>{msg}</span>}</span>
+          : canEdit && <button className="btn btn-a" onClick={makeBoard} disabled={busy}>{busy ? "Building…" : "Storyboard this video"}</button>}
+        {canEdit && v.composition && <code className="rounded-lg bg-surface-muted px-2 py-1.5 text-[11.8px] text-ink2">npm run render {v.composition}</code>}
+        <span role="status" className="ml-auto text-[12px] text-ink2">{saving ? "saving…" : canEdit && dirty ? "unsaved" : v.status === "posted" ? "Marked posted" : ""} {msg && <span className={msg === "saved" ? "text-success" : "text-danger"}>{msg}</span>}</span>
       </footer>
     </aside>
   </>);

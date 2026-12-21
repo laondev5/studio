@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, useApi } from "@/lib/client";
 import { ThemeToggle } from "@/lib/theme";
+import { SessionMenu, useSession } from "@/lib/session-client";
 
 type Brand = {
   _id: string; slug: string; name: string; kind: string; status: string;
@@ -11,12 +12,14 @@ type Brand = {
 };
 
 export default function Home() {
+  const { isOwner } = useSession();
   const { data: brands, error, loading, reload } = useApi<Brand[]>("/api/brands");
   const [form, setForm] = useState({ name: "", slug: "", kind: "prospect" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   async function create() {
+    if (!isOwner || busy) return;
     setBusy(true); setErr(null);
     try { await api("/api/brands", { method: "POST", body: JSON.stringify(form) }); setForm({ name: "", slug: "", kind: "prospect" }); reload(); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -32,19 +35,14 @@ export default function Home() {
           <h1 className="text-[19px] font-semibold tracking-tight">Studio</h1>
           <p className="text-[12.5px] text-ink2">One place to plan content for every brand — calendar, pipeline and storyboards.</p>
         </div>
-        <ThemeToggle className="ml-auto" />
+        <div className="ml-auto flex flex-wrap items-center gap-2"><ThemeToggle /><SessionMenu /></div>
       </div>
 
       {error && (
         <div className="card studio-alert-danger mt-8">
           <div className="bd">
-            <p className="text-[14px] font-semibold text-danger">Cannot reach MongoDB</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-ink2">{error}</p>
-            <p className="mt-3 text-[13px]">
-              The database runs on the VPS and is only bound to <code className="rounded bg-surface-muted px-1">127.0.0.1</code> there,
-              so the laptop reaches it through a tunnel. Start it in another terminal:
-            </p>
-            <pre className="mt-2 overflow-auto studio-code-block rounded-lg p-3 text-[12.3px]">ssh -N -L 27017:127.0.0.1:27017 user@your-vps</pre>
+            <p className="text-[14px] font-semibold text-danger">Cannot load your brands</p>
+            <p role="alert" className="mt-1 text-[13px] leading-relaxed text-ink2">{error}</p>
             <button className="btn mt-3" onClick={reload}>Try again</button>
           </div>
         </div>
@@ -59,8 +57,7 @@ export default function Home() {
           </h2>
           {brands.length === 0 && (
             <div className="card"><div className="bd text-[13.5px] text-ink2">
-              No brands yet. Add one below, or import the Trinity Concept plan:
-              <pre className="mt-2 overflow-auto studio-code-block rounded-lg p-3 text-[12.3px]">npm run seed</pre>
+              {isOwner ? "No brands yet. Add one below or import an existing plan." : "No brands are assigned to your account. Ask your Studio owner for access."}
             </div></div>
           )}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -72,7 +69,7 @@ export default function Home() {
                     <span className="chip ml-auto">{b.kind}</span>
                   </div>
                   <div className="mt-2 text-[12.5px] text-ink2">
-                    {b.videoCount} videos planned · {b.postedCount} published
+                    {b.videoCount} videos planned · {b.postedCount} marked posted
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {(b.channels || []).map((c) => (
@@ -89,6 +86,7 @@ export default function Home() {
         </>
       )}
 
+      {isOwner && <>
       <h2 className="mt-12 mb-3 text-[13px] font-semibold uppercase tracking-wider text-ink2">Add a brand</h2>
       <div className="card"><div className="bd grid gap-3 sm:grid-cols-[1fr_1fr_150px_auto] sm:items-end">
         <label className="block">
@@ -109,8 +107,9 @@ export default function Home() {
         </label>
         <button className="btn btn-p" onClick={create} disabled={busy || !form.name.trim()}>{busy ? "…" : "Create"}</button>
       </div>
-      {err && <p className="px-[18px] pb-3 text-[12.5px] text-danger">{err}</p>}
+      {err && <p role="alert" className="px-[18px] pb-3 text-[12.5px] text-danger">{err}</p>}
       </div>
+      </>}
       <p className="mt-8 text-[12px] text-ink2">
         Edits save straight to MongoDB on the VPS. Nothing in here posts anything — publishing is always a human in the platform app.
       </p>
